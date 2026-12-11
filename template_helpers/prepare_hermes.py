@@ -72,6 +72,23 @@ def _dependency_notice(integration: dict, pending: bool) -> None:
     )
 
 
+def _configured_provider(memory_provider_migration, home: Path) -> str:
+    """The home's selected memory provider, across the upstream API rename.
+
+    v2026.9.24-v0.23.4 expose ``configured_provider(home)``. v1.0.x replaced it
+    with the side-effect-free ``_plugin_choice(home)``, whose ``PluginChoice``
+    carries the same selection in ``.selected`` (a ``${VAR}`` reference resolves
+    to "" there, which just skips the check rather than guessing).
+    """
+    getter = getattr(memory_provider_migration, "configured_provider", None)
+    if getter is not None:
+        return getter(home) or ""
+    choice = getattr(memory_provider_migration, "_plugin_choice", None)
+    if choice is None:
+        return ""
+    return getattr(choice(home), "selected", "") or ""
+
+
 def prepare_integrations(home: Path, *, dependencies_pending: bool = False) -> None:
     """Invoke native, policy-aware recovery in a fresh per-home process."""
     from hermes_cli import left_core_migration, memory_provider_migration
@@ -107,7 +124,7 @@ def prepare_integrations(home: Path, *, dependencies_pending: bool = False) -> N
                 integration["retry_command"] = shlex.join(["hermes", "-p", profile, "plugins", "install", feature.plugin])
             _dependency_notice(integration, dependencies_pending)
             emit("integrations", integration["message"], profile=profile, integration=integration)
-    name = memory_provider_migration.configured_provider(home)
+    name = _configured_provider(memory_provider_migration, home)
     if not name:
         return
     from agent.memory_provider import is_core_memory_provider
