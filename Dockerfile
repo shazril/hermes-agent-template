@@ -46,6 +46,10 @@ RUN apt-get -o Acquire::Retries=3 update && \
 FROM debian:trixie-20261020@sha256:4c25275446ca371766b8b093c696782eabce06263fccacb8d5d813b3dc44b308
 
 ARG HERMES_REF=v1.0.3
+# Fail fast if EasyPanel/env leaves HERMES_REF blank or non-tag: an empty
+# build arg would otherwise silently clone the upstream default branch.
+RUN case "${HERMES_REF}" in v[0-9]*) ;; \
+    *) echo "HERMES_REF must be a release tag, got '${HERMES_REF}'" >&2; exit 1 ;; esac
 ENV HERMES_REF=${HERMES_REF} \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
