@@ -33,11 +33,9 @@ git checkout -q -B latest origin/latest
 tag=$(sed -n 's/^ARG HERMES_REF=//p' Dockerfile)
 [ "$tag" = "$tag_arg" ] || { log "ERROR: latest pins ${tag}, not ${tag_arg}"; exit 1; }
 
-rel=$(gh_get "$API/repos/NousResearch/hermes-agent/releases/tags/${tag}" || true)
-case "$rel" in
-  *'"prerelease":false'*) ;;
-  *) log "ERROR: ${tag} is not a published stable release"; exit 1 ;;
-esac
+stable_ok=$(gh_get "$API/repos/NousResearch/hermes-agent/releases/tags/${tag}" \
+  | python3 -c 'import json,sys; d=json.load(sys.stdin); print("yes" if d.get("published_at") and not d.get("prerelease") and not d.get("draft") else "no")')
+[ "$stable_ok" = yes ] || { log "ERROR: ${tag} is not a published stable release"; exit 1; }
 
 old=$(git rev-parse origin/stable)
 new=$(git rev-parse HEAD)
