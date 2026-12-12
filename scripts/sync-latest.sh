@@ -32,21 +32,22 @@ fi
 
 git fetch --no-tags --prune origin
 git fetch --no-tags upstream main
-git checkout -q -B latest origin/latest
+git checkout -q -f -B latest origin/latest
 
 before=$(git rev-parse HEAD)
 # A rebase conflict means the fork commits no longer apply to upstream main.
 # Fail loudly instead of pushing a template that silently drops them.
 git rebase upstream/main
 
-current=$(sed -n 's/^ARG HERMES_REF=//p' Dockerfile)
-if [ "$current" != "$tag" ]; then
-  sed -i "s|^ARG HERMES_REF=.*|ARG HERMES_REF=${tag}|" Dockerfile
-  if git log -1 --pretty=%s | grep -q '^chore(release): pin HERMES_REF='; then
-    git commit -q -a --amend -m "chore(release): pin HERMES_REF=${tag}"
-  else
-    git commit -q -am "chore(release): pin HERMES_REF=${tag}"
-  fi
+# Re-create the pin commit from scratch: drop a previous one if it is HEAD,
+# then commit only if the Dockerfile actually changes (idempotent when the
+# newest release is already pinned, or when a rebase already carried the pin).
+if git log -1 --pretty=%s | grep -q '^chore(release): pin HERMES_REF='; then
+  git reset -q --hard HEAD^
+fi
+sed -i "s|^ARG HERMES_REF=.*|ARG HERMES_REF=${tag}|" Dockerfile
+if ! git diff --quiet -- Dockerfile; then
+  git commit -q -am "chore(release): pin HERMES_REF=${tag}"
 fi
 
 after=$(git rev-parse HEAD)
