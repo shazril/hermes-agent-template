@@ -47,15 +47,18 @@ if ! git rebase upstream/main; then
   exit 1
 fi
 
-# Re-create the pin commit from scratch: drop a previous one if it is HEAD,
-# then commit only if the Dockerfile actually changes (idempotent when the
-# newest release is already pinned, or when a rebase already carried the pin).
-if git log -1 --pretty=%s | grep -q '^chore(release): pin HERMES_REF='; then
-  git reset -q --hard HEAD^
-fi
-sed -i "s|^ARG HERMES_REF=.*|ARG HERMES_REF=${tag}|" Dockerfile
-if ! git diff --quiet -- Dockerfile; then
-  git commit -q -am "chore(release): pin HERMES_REF=${tag}"
+# Re-create the pin commit only when the Dockerfile pin is stale. Unconditionally
+# resetting and re-committing an already-correct pin changes its hash every run
+# (new commit timestamp), which pushes every timer tick and redeploys EasyPanel.
+current_pin=$(sed -n 's/^ARG HERMES_REF=//p' Dockerfile)
+if [ "$current_pin" != "$tag" ]; then
+  if git log -1 --pretty=%s | grep -q '^chore(release): pin HERMES_REF='; then
+    git reset -q --hard HEAD^
+  fi
+  sed -i "s|^ARG HERMES_REF=.*|ARG HERMES_REF=${tag}|" Dockerfile
+  if ! git diff --quiet -- Dockerfile; then
+    git commit -q -am "chore(release): pin HERMES_REF=${tag}"
+  fi
 fi
 
 after=$(git rev-parse HEAD)
