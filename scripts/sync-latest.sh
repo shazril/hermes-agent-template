@@ -3,8 +3,8 @@
 #   upstream template main  +  this fork's compatibility commits
 #   + ARG HERMES_REF=<newest stable NousResearch/hermes-agent release>
 #
-# Safe to run repeatedly (idempotent). The push to `latest` does NOT deploy:
-# EasyPanel builds `stable`, which only moves via scripts/promote-stable.sh.
+# Safe to run repeatedly (idempotent). The push to `latest` does NOT deploy
+# because EasyPanel has autoDeploy=false; the Deploy button builds `latest`.
 set -euo pipefail
 
 REPO_DIR=${REPO_DIR:-/root/hermes-ops}
@@ -35,9 +35,17 @@ git fetch --no-tags upstream main
 git checkout -q -f -B latest origin/latest
 
 before=$(git rev-parse HEAD)
+# A stale rebase left by an earlier conflict would make every future run fail
+# with "already a rebase-merge directory". Discard it before starting fresh.
+rm -rf .git/rebase-merge .git/rebase-apply
 # A rebase conflict means the fork commits no longer apply to upstream main.
-# Fail loudly instead of pushing a template that silently drops them.
-git rebase upstream/main
+# Abort so the clone stays usable (and the next run can retry), and fail loudly
+# instead of pushing a template that silently drops them.
+if ! git rebase upstream/main; then
+  git rebase --abort >/dev/null 2>&1 || true
+  log "ERROR: fork commits no longer rebase onto upstream/main; aborting"
+  exit 1
+fi
 
 # Re-create the pin commit from scratch: drop a previous one if it is HEAD,
 # then commit only if the Dockerfile actually changes (idempotent when the

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Manual gate: fast-forward `stable` (the branch EasyPanel deploys, with
-# autoDeploy on) to `latest`. The push to `stable` triggers the production
-# rebuild.
+# Manual rollback snapshot: fast-forward `stable` to `latest`. EasyPanel builds
+# `latest` (autoDeploy=false), so pushing `stable` does not deploy by itself.
 #
 #   PROMOTE=yes scripts/promote-stable.sh v1.0.3
 #
